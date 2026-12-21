@@ -29,6 +29,16 @@ public sealed class SignalRReplaySynchronizer : ISignalRReplaySynchronizer
             throw new ArgumentOutOfRangeException(nameof(options));
 
         ArgumentNullException.ThrowIfNull(options.SupportedSchemaVersions);
+        // The default schema already has an immutable representation without a set.
+        if (options.SupportedSchemaVersions is HashSet<int> { Count: 1 } single)
+        {
+            foreach (int version in single)
+            {
+                if (version == SignalRReplayOptions.DefaultSchema)
+                    return;
+            }
+        }
+
         _schemas = new HashSet<int>(options.SupportedSchemaVersions);
         if (_schemas.Count == 0)
             throw new ArgumentException("At least one positive schema version is required.", nameof(options));
