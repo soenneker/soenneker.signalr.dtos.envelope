@@ -10,7 +10,7 @@ public sealed class SignalRReplaySynchronizer : ISignalRReplaySynchronizer
 {
     private readonly ISignalRReplaySource _source;
     private readonly ISignalRReplayConsumer _consumer;
-    private readonly HashSet<int> _schemas;
+    private readonly HashSet<int>? _schemas;
     private readonly int _pageSize;
     private readonly int _maxPages;
 
@@ -18,14 +18,26 @@ public sealed class SignalRReplaySynchronizer : ISignalRReplaySynchronizer
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(consumer);
-        options ??= new SignalRReplayOptions();
-        if (options.PageSize is < 1 or > 10000 || options.MaxPages is < 1 or > 100000)
+        _source = source;
+        _consumer = consumer;
+        _pageSize = options?.PageSize ?? SignalRReplayOptions.DefaultPageSize;
+        _maxPages = options?.MaxPages ?? SignalRReplayOptions.DefaultMaxPages;
+        if (options is null)
+            return;
+
+        if (_pageSize is < 1 or > 10000 || _maxPages is < 1 or > 100000)
             throw new ArgumentOutOfRangeException(nameof(options));
+
         ArgumentNullException.ThrowIfNull(options.SupportedSchemaVersions);
         _schemas = new HashSet<int>(options.SupportedSchemaVersions);
-        if (_schemas.Count == 0 || _schemas.Contains(0) || System.Linq.Enumerable.Any(_schemas, version => version < 0))
+        if (_schemas.Count == 0)
             throw new ArgumentException("At least one positive schema version is required.", nameof(options));
-        _source = source; _consumer = consumer; _pageSize = options.PageSize; _maxPages = options.MaxPages;
+
+        foreach (int version in _schemas)
+        {
+            if (version <= 0)
+                throw new ArgumentException("At least one positive schema version is required.", nameof(options));
+        }
     }
 
     public async ValueTask<SignalRReplayCheckpoint> Synchronize(string streamId, CancellationToken cancellationToken = default)
@@ -85,7 +97,7 @@ public sealed class SignalRReplaySynchronizer : ISignalRReplaySynchronizer
     }
     private void ValidateSchema(int schema)
     {
-        if (!_schemas.Contains(schema)) throw new NotSupportedException($"Unsupported replay schema version {schema}.");
+        if (_schemas is null ? schema != SignalRReplayOptions.DefaultSchema : !_schemas.Contains(schema)) throw new NotSupportedException($"Unsupported replay schema version {schema}.");
     }
     private static InvalidOperationException Conflict() => new("Application state changed concurrently; retry from its durable checkpoint.");
 }

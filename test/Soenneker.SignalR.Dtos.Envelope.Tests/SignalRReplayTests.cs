@@ -15,6 +15,18 @@ public sealed class SignalRReplayTests
     };
 
     [Test]
+    public async ValueTask Custom_schema_selection_is_copied_at_construction()
+    {
+        var store = new ReplayTestStore();
+        store.Pages.Enqueue(new([Event(1, schema: 2)]));
+        var options = new SignalRReplayOptions();
+        options.SupportedSchemaVersions.Add(2);
+        var replay = new SignalRReplaySynchronizer(store, store, options);
+        options.SupportedSchemaVersions.Clear();
+        await Assert.That((await replay.Synchronize("orders")).Sequence).IsEqualTo(1);
+    }
+
+    [Test]
     public async ValueTask Replay_commits_in_order_and_new_synchronizer_resumes_checkpoint(CancellationToken cancellationToken)
     {
         var store = new ReplayTestStore();
