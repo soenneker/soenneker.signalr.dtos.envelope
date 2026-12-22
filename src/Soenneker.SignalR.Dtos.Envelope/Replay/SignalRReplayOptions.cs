@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace Soenneker.SignalR.Dtos.Envelope.Replay;
 
@@ -13,30 +11,5 @@ public sealed class SignalRReplayOptions
 
     public int PageSize { get; set; } = DefaultPageSize;
     public int MaxPages { get; set; } = DefaultMaxPages;
-
-    // A private marker distinguishes untouched options from an explicitly assigned null.
-    private static readonly ISet<int> _uninitialized = new HashSet<int>();
-    private ISet<int> _versions = _uninitialized;
-
-    internal ISet<int>? GetConfiguredVersions()
-    {
-        ISet<int> versions = Volatile.Read(ref _versions);
-        ArgumentNullException.ThrowIfNull(versions, "options.SupportedSchemaVersions");
-        return ReferenceEquals(versions, _uninitialized) ? null : versions;
-    }
-
-    public ISet<int> SupportedSchemaVersions
-    {
-        get
-        {
-            ISet<int> versions = Volatile.Read(ref _versions);
-            if (!ReferenceEquals(versions, _uninitialized))
-                return versions;
-
-            var defaults = new HashSet<int> { DefaultSchema };
-            ISet<int> previous = Interlocked.CompareExchange(ref _versions, defaults, _uninitialized);
-            return ReferenceEquals(previous, _uninitialized) ? defaults : previous;
-        }
-        set => Volatile.Write(ref _versions, value);
-    }
+    public ISet<int> SupportedSchemaVersions { get; set; } = new HashSet<int> { DefaultSchema };
 }
