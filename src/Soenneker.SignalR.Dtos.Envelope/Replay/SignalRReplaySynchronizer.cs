@@ -28,9 +28,11 @@ public sealed class SignalRReplaySynchronizer : ISignalRReplaySynchronizer
         if (_pageSize is < 1 or > 10000 || _maxPages is < 1 or > 100000)
             throw new ArgumentOutOfRangeException(nameof(options));
 
-        ArgumentNullException.ThrowIfNull(options.SupportedSchemaVersions);
+        ISet<int>? versions = options.GetConfiguredVersions();
+        if (versions is null)
+            return;
         // The default schema already has an immutable representation without a set.
-        if (options.SupportedSchemaVersions is HashSet<int> { Count: 1 } single)
+        if (versions is HashSet<int> { Count: 1 } single)
         {
             foreach (int version in single)
             {
@@ -39,7 +41,7 @@ public sealed class SignalRReplaySynchronizer : ISignalRReplaySynchronizer
             }
         }
 
-        _schemas = new HashSet<int>(options.SupportedSchemaVersions);
+        _schemas = new HashSet<int>(versions);
         if (_schemas.Count == 0)
             throw new ArgumentException("At least one positive schema version is required.", nameof(options));
 

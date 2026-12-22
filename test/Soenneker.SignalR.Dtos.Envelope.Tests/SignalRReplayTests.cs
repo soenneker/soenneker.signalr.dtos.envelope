@@ -15,6 +15,21 @@ public sealed class SignalRReplayTests
     };
 
     [Test]
+    public async ValueTask Untouched_options_use_schema_one_and_later_edits_are_isolated()
+    {
+        var store = new ReplayTestStore();
+        var options = new SignalRReplayOptions { PageSize = 1 };
+        var replay = new SignalRReplaySynchronizer(store, store, options);
+        options.SupportedSchemaVersions.Clear();
+        await Assert.That(new SignalRReplayOptions().SupportedSchemaVersions.Contains(1)).IsTrue();
+        store.Pages.Enqueue(new([Event(1)]));
+        await Assert.That((await replay.Synchronize("orders")).Sequence).IsEqualTo(1);
+        await Assert.That(() => new SignalRReplaySynchronizer(store, store, options)).Throws<ArgumentException>();
+        options.SupportedSchemaVersions = null!;
+        await Assert.That(() => new SignalRReplaySynchronizer(store, store, options)).Throws<ArgumentNullException>();
+    }
+
+    [Test]
     public async ValueTask Custom_schema_selection_is_copied_at_construction()
     {
         var store = new ReplayTestStore();
